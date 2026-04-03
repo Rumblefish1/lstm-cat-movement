@@ -1,0 +1,12 @@
+torch>=2.0
+numpy
+pandas
+scikit-learn
+pyyaml
+matplotlib
+seaborn
+geopandas
+shapely
+tqdm
+tensorboard
+gfw-api-python-client

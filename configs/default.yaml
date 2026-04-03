@@ -1,0 +1,97 @@
+# Boat Movement LSTM — Default Configuration
+
+data:
+  raw_dir: data/raw
+  processed_dir: data/processed
+  # AIS data CSV: mmsi, timestamp, latitude, longitude, sog, cog, heading, vessel_type
+  ais_file: ais_tracks.csv
+  # Environmental covariates CSV: timestamp, latitude, longitude, wind_speed, wind_direction,
+  #   wave_height, visibility, sea_state, fish_density, tourist_index
+  covariates_file: covariates.csv
+  sequence_length: 48
+  prediction_horizon: 12
+  train_split: 0.7
+  val_split: 0.15
+  test_split: 0.15
+  min_track_length: 60
+  # Florida coastal bounding box for filtering
+  bounds:
+    lat_min: 24.5
+    lat_max: 31.0
+    lon_min: -87.5
+    lon_max: -79.5
+
+features:
+  kinematic:
+    - sog                  # Speed over ground (knots)
+    - cog                  # Course over ground (degrees)
+    - rate_of_turn         # Derived: change in heading per timestep
+    - acceleration         # Derived: change in SOG per timestep
+    - displacement         # Derived: distance from previous fix
+  environmental:
+    - wind_speed
+    - wind_direction
+    - wave_height
+    - visibility
+    - sea_state
+    - fish_density
+    - tourist_index
+  spatial:
+    - distance_to_shore
+    - distance_to_port
+    - water_depth
+  temporal:
+    - hour_sin
+    - hour_cos
+    - day_of_year_sin
+    - day_of_year_cos
+    - is_weekend
+
+behavior:
+  classes:
+    - anchored
+    - cruising
+    - fishing
+    - tourism
+    - transit
+    - drifting
+
+# --- Task-specific model configs ---
+
+trajectory_model:
+  hidden_size: 128
+  num_layers: 2
+  dropout: 0.3
+  bidirectional: false
+  output_size: 2           # delta_lat, delta_lon
+
+behavior_model:
+  hidden_size: 64
+  num_layers: 2
+  dropout: 0.4
+  bidirectional: true
+  # num_classes set dynamically from behavior.classes
+
+coordination_model:
+  vessel_hidden_size: 64
+  vessel_num_layers: 1
+  attention_heads: 4
+  dropout: 0.3
+  proximity_threshold_km: 5.0   # Only consider vessel pairs within this range
+  min_overlap_steps: 20         # Minimum temporal overlap to evaluate pair
+
+training:
+  batch_size: 64
+  learning_rate: 0.001
+  weight_decay: 0.0001
+  max_epochs: 200
+  patience: 20
+  scheduler:
+    type: reduce_on_plateau
+    factor: 0.5
+    patience: 10
+  gradient_clip: 1.0
+  seed: 42
+  loss:
+    trajectory: mse          # Options: mse, haversine, cosine_corrected_mse
+    behavior: cross_entropy   # With class weights computed from training set
